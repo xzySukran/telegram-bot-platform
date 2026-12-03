@@ -1,0 +1,19 @@
+# Rahasia: jangan pernah di-commit
+.env
+.env.*
+!.env.example
+*.session
+*.session-journal
+cookies.txt
+
+# Data runtime
+data/
+config/config.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/

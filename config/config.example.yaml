@@ -1,0 +1,20 @@
+# Pengaturan lanjutan (opsional). Salin menjadi config/config.yaml untuk mengubah
+# angka bawaan. File ini tidak berisi token dan tidak menentukan bot yang aktif.
+
+guard:
+  antiflood: { messages: 6, seconds: 10, action: mute, duration: 10m }
+  captcha: { timeout: 120s, action: kick }
+  warn_limit: 3
+
+music:
+  queue_limit: 25
+  max_duration: 2h
+  max_active_chats: 3
+  idle_leave: 5m
+
+sticker:
+  max_video_seconds: 3
+  rate_limit: { count: 10, per: 10m }
+
+filestore:
+  code_length: 12

@@ -1,0 +1,8 @@
+# Kunci versi (==) setelah instalasi pertama berhasil di server:
+#   pip freeze > requirements.lock
+hydrogram            # MTProto: semua bot dan akun asisten
+python-dotenv
+PyYAML
+Pillow               # Bot Stiker: gambar -> WEBP
+yt-dlp[default]      # Bot Music: link YouTube
+bgutil-ytdlp-pot-provider  # Bot Music: plugin PO Token (butuh layanan pot-provider di docker-compose)

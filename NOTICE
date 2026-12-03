@@ -1,0 +1,23 @@
+Platform Bot Telegram
+Copyright (c) 2026 xzySukran
+
+Dilisensikan di bawah GNU Affero General Public License v3.0 atau yang lebih
+baru (AGPL-3.0-or-later). Lihat file LICENSE.
+
+Proyek ini memakai perangkat lunak pihak ketiga dengan lisensinya masing-masing:
+
+- Hydrogram                   - LGPL-3.0     https://github.com/hydrogram/hydrogram
+- py-tgcalls                  - LGPL-3.0     https://github.com/pytgcalls/pytgcalls
+- yt-dlp                      - Unlicense    https://github.com/yt-dlp/yt-dlp
+- bgutil-ytdlp-pot-provider   - GPL-3.0      https://github.com/Brainicism/bgutil-ytdlp-pot-provider
+- Pillow                      - MIT-CMU      https://github.com/python-pillow/Pillow
+- python-dotenv               - BSD-3-Clause
+- PyYAML                      - MIT
+- FFmpeg                      - LGPL-2.1+/GPL (dipasang dari paket Debian di image Docker)
+- Deno                        - MIT          https://deno.com (runtime JavaScript untuk yt-dlp)
+
+Lisensi di atas dicatat saat file ini dibuat; periksa ulang di halaman
+masing-masing proyek sebelum rilis.
+
+Kode yang disalin dari proyek lain wajib dicatat di bawah ini beserta
+sumber dan lisensinya.

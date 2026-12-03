@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Sebelum start pertama:
+#   python setup.py                      # membuat .env
+#   mkdir -p data config
+#   sudo chown -R 1000:1000 data config .env
+# Start:
+#   docker compose up -d --build                    # tanpa Bot Music
+#   docker compose --profile music up -d --build    # dengan Bot Music (+ layanan PO Token YouTube)
+services:
+  bot:
+    build: .
+    container_name: botplatform
+    restart: unless-stopped
+    environment:
+      POT_PROVIDER_URL: http://pot-provider:4416
+    volumes:
+      # .env dipasang sebagai file agar /setvar bisa menyimpan perubahan.
+      - ./.env:/app/.env
+      # Opsional: salin config/config.example.yaml menjadi config/config.yaml.
+      - ./config:/app/config:ro
+      - ./data:/app/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Penyedia PO Token untuk yt-dlp, membantu agar YouTube tidak memblokir server.
+  pot-provider:
+    image: brainicism/bgutil-ytdlp-pot-provider
+    restart: unless-stopped
+    profiles: ["music"]

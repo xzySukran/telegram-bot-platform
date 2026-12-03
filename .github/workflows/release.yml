@@ -1,0 +1,26 @@
+name: Rilis
+
+# Saat tag versi (mis. v1.0.0) di-push: buat zip stack Oracle untuk tombol
+# Deploy to Oracle Cloud dan lampirkan ke GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isi URL repo ke stack
+        run: |
+          sed -i "s#__REPO_URL__#${{ github.server_url }}/${{ github.repository }}.git#" deploy/oracle/variables.tf
+          grep -q "${{ github.repository }}" deploy/oracle/variables.tf
+      - name: Buat oracle-stack.zip
+        run: cd deploy/oracle && zip -r ../../oracle-stack.zip main.tf variables.tf outputs.tf schema.yaml cloud-init.yaml
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: oracle-stack.zip
+          generate_release_notes: true

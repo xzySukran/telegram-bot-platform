@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Form "Create Stack" di Oracle Resource Manager (tombol Deploy to Oracle Cloud).
+# Plan gratis: satu set kolom per kategori bot.
+title: "Platform Bot Telegram"
+description: "Guard, Stiker, Music, dan File Store dalam satu server Always Free."
+informationalText: "Centang bot yang ingin diaktifkan, lalu isi kolomnya. Bot yang tidak dicentang tidak dijalankan."
+schemaVersion: 1.1.0
+version: "20190304"
+locale: "en"
+
+variableGroups:
+  - title: "Disembunyikan"
+    visible: false
+    variables:
+      - tenancy_ocid
+      - region
+      - compartment_ocid
+      - repo_url
+      - release_tag
+
+  - title: "Umum (wajib)"
+    variables:
+      - api_id
+      - api_hash
+      - owner_id
+      - botlog_chatid
+      - sudo_users
+
+  - title: "Bot Guard"
+    variables:
+      - enable_guard
+      - guard_bot_token
+
+  - title: "Bot Stiker"
+    variables:
+      - enable_sticker
+      - sticker_bot_token
+
+  - title: "Bot Music"
+    variables:
+      - enable_music
+      - music_bot_token
+      - string_session
+      - yt_proxy
+
+  - title: "Bot File Store"
+    variables:
+      - enable_filestore
+      - filestore_bot_token
+      - filestore_channel_id
+      - filestore_force_sub
+      - filestore_auto_delete
+      - filestore_public_upload
+
+  - title: "Server (lanjutan)"
+    variables:
+      - availability_domain
+      - ssh_public_key
+      - ocpus
+      - memory_gb
+
+variables:
+  # ---------------------------------------------------------------- umum
+  api_id:
+    type: string
+    title: "API_ID"
+    description: "Buka my.telegram.org, login dengan nomor owner, pilih API development tools, salin App api_id."
+    required: true
+    pattern: "^[0-9]+$"
+
+  api_hash:
+    type: password
+    title: "API_HASH"
+    description: "Dari halaman yang sama, salin App api_hash (32 karakter)."
+    required: true
+    pattern: "^[0-9a-fA-F]{32}$"
+
+  owner_id:
+    type: string
+    title: "OWNER_ID"
+    description: "User ID Telegram owner (angka). Bisa dilihat dengan bot penampil ID."
+    required: true
+    pattern: "^[0-9]+$"
+
+  botlog_chatid:
+    type: string
+    title: "BOTLOG_CHATID"
+    description: "ID grup Telegram PRIVAT untuk log, contoh -1001473548000. Masukkan semua bot yang dicentang ke grup ini sebagai admin SEBELUM deploy."
+    required: true
+    pattern: "^-[0-9]+$"
+
+  sudo_users:
+    type: string
+    title: "SUDO_USERS (opsional)"
+    description: "User ID admin bantu, dipisah spasi."
+    required: false
+
+  # ---------------------------------------------------------------- guard
+  enable_guard:
+    type: boolean
+    title: "Aktifkan Bot Guard"
+    default: false
+
+  guard_bot_token:
+    type: password
+    title: "GUARD_BOT_TOKEN"
+    description: "Chat @BotFather, kirim /newbot, salin token. Matikan juga privacy mode: /setprivacy -> Disable."
+    visible: ${enable_guard}
+    required: false
+
+  # ---------------------------------------------------------------- stiker
+  enable_sticker:
+    type: boolean
+    title: "Aktifkan Bot Stiker"
+    default: false
+
+  sticker_bot_token:
+    type: password
+    title: "STICKER_BOT_TOKEN"
+    description: "Buat bot baru di @BotFather, salin token."
+    visible: ${enable_sticker}
+    required: false
+
+  # ---------------------------------------------------------------- music
+  enable_music:
+    type: boolean
+    title: "Aktifkan Bot Music"
+    default: false
+
+  music_bot_token:
+    type: password
+    title: "MUSIC_BOT_TOKEN"
+    description: "Buat bot baru di @BotFather, salin token."
+    visible: ${enable_music}
+    required: false
+
+  string_session:
+    type: password
+    title: "STRING_SESSION"
+    description: "String session akun Telegram KEDUA (akun asisten). Buat dengan python gen_session.py di komputer sendiri."
+    visible: ${enable_music}
+    required: false
+
+  yt_proxy:
+    type: password
+    title: "YT_PROXY (opsional)"
+    description: "Proxy khusus YouTube jika IP server diblokir, contoh socks5://user:pass@host:1080."
+    visible: ${enable_music}
+    required: false
+
+  # ---------------------------------------------------------------- file store
+  enable_filestore:
+    type: boolean
+    title: "Aktifkan Bot File Store"
+    default: false
+
+  filestore_bot_token:
+    type: password
+    title: "FILESTORE_BOT_TOKEN"
+    description: "Buat bot baru di @BotFather, salin token."
+    visible: ${enable_filestore}
+    required: false
+
+  filestore_channel_id:
+    type: string
+    title: "FILESTORE_CHANNEL_ID"
+    description: "ID channel PRIVAT gudang file (diawali -100). Jadikan bot File Store admin channel itu."
+    visible: ${enable_filestore}
+    required: false
+    pattern: "^(-100[0-9]+)?$"
+
+  filestore_force_sub:
+    type: string
+    title: "FILESTORE_FORCE_SUB (opsional)"
+    description: "Channel yang wajib diikuti sebelum mengambil file, contoh @channelku."
+    visible: ${enable_filestore}
+    required: false
+
+  filestore_auto_delete:
+    type: string
+    title: "FILESTORE_AUTO_DELETE"
+    description: "Menit sampai file di chat pengguna dihapus. 0 = tidak dihapus."
+    visible: ${enable_filestore}
+    default: "0"
+    pattern: "^[0-9]+$"
+
+  filestore_public_upload:
+    type: boolean
+    title: "Semua orang boleh membuat link"
+    description: "Jika mati, hanya owner/sudo yang bisa membuat link."
+    visible: ${enable_filestore}
+    default: false
+
+  # ---------------------------------------------------------------- server
+  availability_domain:
+    type: oci:identity:availabilitydomain:name
+    title: "Availability domain"
+    description: "Ganti jika Apply gagal karena kapasitas A1 habis (Out of host capacity)."
+    dependsOn:
+      compartmentId: ${compartment_ocid}
+    required: false
+
+  ssh_public_key:
+    type: oci:core:ssh:publickey
+    title: "Kunci SSH (opsional)"
+    description: "Isi hanya jika ingin masuk ke server lewat SSH."
+    required: false
+
+  ocpus:
+    type: integer
+    title: "OCPU"
+    description: "Batas Always Free: total 2 OCPU."
+    minimum: 1
+    maximum: 2
+    default: 2
+
+  memory_gb:
+    type: integer
+    title: "Memori (GB)"
+    description: "Batas Always Free: total 12 GB."
+    minimum: 6
+    maximum: 12
+    default: 12

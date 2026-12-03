@@ -1,0 +1,78 @@
+#cloud-config
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Template Terraform (templatefile). Variabel: env_b64, repo_url, release_tag, music.
+# Catatan: di file ini "$${...}" berarti "${...}" untuk shell.
+
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - git
+
+write_files:
+  - path: /root/botplatform.env.b64
+    permissions: "0600"
+    content: ${env_b64}
+
+  - path: /usr/local/bin/botplatform-update
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # Pasang rilis terbaru lalu bangun ulang container. Dipanggil oleh
+      # botplatform-update.path saat owner mengirim /update di Telegram.
+      set -euo pipefail
+      cd /opt/botplatform
+      git fetch --tags --force --quiet
+      TAG=$(git tag --sort=-v:refname | head -n1)
+      if [ -n "$TAG" ]; then git checkout --quiet "$TAG"; fi
+      PROFILE=""
+      if [ -f /opt/botplatform/.music ]; then PROFILE="--profile music"; fi
+      docker compose $PROFILE up -d --build
+      rm -f /opt/botplatform/data/update-request
+      docker image prune -f >/dev/null || true
+
+  - path: /etc/systemd/system/botplatform-update.service
+    content: |
+      [Unit]
+      Description=Update platform bot Telegram
+      After=docker.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/bin/botplatform-update
+
+  - path: /etc/systemd/system/botplatform-update.path
+    content: |
+      [Unit]
+      Description=Pantau permintaan /update dari bot
+
+      [Path]
+      PathExists=/opt/botplatform/data/update-request
+
+      [Install]
+      WantedBy=multi-user.target
+
+runcmd:
+  - systemctl enable --now docker
+  - git clone --quiet ${repo_url} /opt/botplatform
+  - |
+    cd /opt/botplatform
+    if [ "${release_tag}" = "latest" ]; then
+      TAG=$(git tag --sort=-v:refname | head -n1)
+    else
+      TAG="${release_tag}"
+    fi
+    if [ -n "$TAG" ]; then git checkout --quiet "$TAG"; fi
+  - base64 -d /root/botplatform.env.b64 > /opt/botplatform/.env
+  - rm -f /root/botplatform.env.b64
+  - mkdir -p /opt/botplatform/data /opt/botplatform/config
+  - chown -R 1000:1000 /opt/botplatform/data /opt/botplatform/config /opt/botplatform/.env
+  - chmod 600 /opt/botplatform/.env
+%{ if music ~}
+  - touch /opt/botplatform/.music
+  - cd /opt/botplatform && docker compose --profile music up -d --build
+%{ else ~}
+  - cd /opt/botplatform && docker compose up -d --build
+%{ endif ~}
+  - systemctl daemon-reload
+  - systemctl enable --now botplatform-update.path
