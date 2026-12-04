@@ -166,6 +166,20 @@ async def run() -> int:
     )
     await platform.load_sudo()
 
+    health_server = None
+    port = config.get(env, "PORT")
+    if port.isdigit():
+        from . import health
+
+        def health_status() -> dict:
+            return {
+                "ok": True,
+                "plan": platform.plan.plan.value,
+                "bots": {key: s.running for key, s in platform.statuses.items()},
+            }
+
+        health_server = await health.start(int(port), health_status)
+
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
@@ -196,6 +210,8 @@ async def run() -> int:
 
     await platform.stop_event.wait()
     log.info("berhenti...")
+    if health_server is not None:
+        health_server.close()
     for task in platform.background:
         task.cancel()
     await asyncio.gather(*platform.background, return_exceptions=True)

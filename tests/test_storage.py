@@ -89,3 +89,24 @@ def test_database_roundtrip(tmp_path):
         await db.close()
 
     asyncio.run(scenario())
+
+
+def test_health_server_answers_json():
+    import json
+
+    from botplatform import health
+
+    async def scenario():
+        server = await health.start(0, lambda: {"ok": True, "bots": {"guard": True}})
+        port = server.sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        writer.write(b"GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n")
+        await writer.drain()
+        raw = await reader.read()
+        writer.close()
+        server.close()
+        head, body = raw.split(b"\r\n\r\n", 1)
+        assert head.startswith(b"HTTP/1.1 200 OK")
+        assert json.loads(body) == {"ok": True, "bots": {"guard": True}}
+
+    asyncio.run(scenario())

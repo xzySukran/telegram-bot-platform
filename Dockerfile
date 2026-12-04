@@ -30,4 +30,7 @@ RUN useradd --create-home --uid 1000 bot && mkdir -p /app/data && chown -R bot:b
 USER bot
 ENV PATH="/home/bot/.local/bin:${PATH}"
 
+# Hanya dipakai hosting container yang butuh health check HTTP (isi env PORT=8080).
+EXPOSE 8080
+
 CMD ["python", "-m", "botplatform"]
