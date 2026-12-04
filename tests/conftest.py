@@ -35,3 +35,9 @@ def full_env(common_env) -> dict[str, str]:
         "FILESTORE_BOT_TOKEN": TOKENS["filestore"],
         "FILESTORE_CHANNEL_ID": "-1009876543000",
     }
+
+
+@pytest.fixture(autouse=True)
+def _normal_memory(monkeypatch):
+    """Tes tidak boleh bergantung pada batas RAM mesin yang menjalankannya."""
+    monkeypatch.setenv("LOW_MEMORY", "false")

@@ -13,7 +13,14 @@ Pilih bot yang ingin diaktifkan; bot yang tidak diisi tidak dijalankan. Di plan 
 
 [![Deploy to Oracle Cloud](https://oci-resourcemanager-plugin.plugins.oci.oraclecloud.com/latest/deploy-to-oracle-cloud.svg)](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/xzySukran/telegram-bot-platform/releases/latest/download/oracle-stack.zip)
 
-> **Untuk pemilik repo:** tombol ini aktif setelah rilis pertama dibuat dengan `git tag v1.0.0 && git push origin v1.0.0`. Workflow "Rilis" otomatis membuat file `oracle-stack.zip` yang dipakai tombol ini.
+[![Deploy ke Back4app](https://img.shields.io/badge/Deploy%20ke-Back4app%20Containers-1FBF73?style=for-the-badge&logo=docker&logoColor=white)](#alternatif-deploy-di-back4app-containers-tanpa-kartu)
+
+| Tempat deploy | Kartu kredit | Cocok untuk |
+| --- | --- | --- |
+| **Oracle Cloud** (tombol pertama) | Perlu, untuk verifikasi | Semua bot, berjalan terus 24 jam |
+| **Back4app Containers** (tombol kedua) | Tidak perlu | Mencoba 1 bot; RAM hanya 256 MB dan data tidak tersimpan permanen |
+
+> **Untuk pemilik repo:** tombol Oracle aktif setelah rilis pertama dibuat dengan `git tag v1.0.0 && git push origin v1.0.0`. Workflow "Rilis" otomatis membuat file `oracle-stack.zip` yang dipakai tombol ini.
 
 ---
 
@@ -58,6 +65,39 @@ Lewati jika sudah punya.
 
 **Jika Apply gagal dengan "Out of host capacity":** kapasitas server gratis di zona itu sedang penuh. Buka stack → *Edit* → ganti **Availability domain** → *Apply* lagi, atau coba lagi beberapa jam kemudian.
 
+## Alternatif: deploy di Back4app Containers (tanpa kartu)
+
+[Back4app Containers](https://www.back4app.com/containers) membangun bot langsung dari `Dockerfile` di repo GitHub, dan paket gratisnya tidak meminta kartu kredit. Kerjakan dulu **Langkah 1**, lalu:
+
+1. **Fork repo ini** ke akun GitHub-mu (tombol *Fork* di kanan atas). Back4app hanya bisa men-deploy repo yang ada di akun GitHub-mu sendiri, dan satu repo hanya bisa terhubung ke satu akun Back4app.
+2. Buka [containers.back4app.com](https://containers.back4app.com/), daftar atau login (bisa dengan akun GitHub).
+3. **New App** → **Containers as a Service** → **Import GitHub Repo**. Izinkan Back4app mengakses repo hasil fork tadi, lalu pilih repo itu.
+4. Biarkan branch `main` dan path `Dockerfile` apa adanya. Jika ditawari *Start command* `python -m botplatform` dan *Port* `8080`, biarkan tercentang.
+5. Buka **Environment Variables** → **Paste .env**, lalu isi (contoh untuk Bot Guard saja):
+   ```
+   PORT=8080
+   API_ID=1234567
+   API_HASH=isi_api_hash
+   OWNER_ID=123456789
+   BOTLOG_CHATID=-1001234567890
+   GUARD_BOT_TOKEN=123456:token_dari_botfather
+   ```
+   `PORT=8080` **wajib** di Back4app: bot menjawab health check di port ini, tanpa itu deploy dianggap gagal. Untuk Bot Music, ganti `GUARD_BOT_TOKEN` dengan `MUSIC_BOT_TOKEN` dan `STRING_SESSION`. Variabel bot lain dikosongkan saja.
+6. Masukkan bot ke grup log dan jadikan admin **sebelum** deploy, lalu tekan **Create App** (atau **Action → Redeploy**).
+7. Tunggu status **Available**. Grup log akan menerima *"✅ Bot ... terhubung."* dan ringkasan *"Plan: Gratis..."*.
+
+**Batasan paket gratis Back4app** (wajib dibaca):
+
+| Batasan | Akibat dan cara menyiasati |
+| --- | --- |
+| RAM 256 MB, CPU 0,25 | Jalankan **1 bot saja**. Mode hemat RAM menyala otomatis. Bot Music paling berat; jika container mati sendiri, pindah ke Oracle atau komputer sendiri. |
+| URL sementara (60 menit) | Bot tidak memakai URL ini; jika bot berhenti, tekan **Action → Redeploy**. |
+| Disk tidak permanen | Pengaturan grup Guard, data File Store, cookies YouTube, dan perubahan lewat `/setvar` **hilang** setiap deploy ulang. Ubah pengaturan lewat menu **Environment Variables**, bukan `/setvar`. |
+| Tidak deploy otomatis saat push (paket gratis) | Setelah `git push`, tekan **Action → Redeploy**. `/update` tidak berlaku di Back4app. |
+| IP server sering diblokir YouTube | Bot Music butuh cookies (`/setcookies`), dan cookies harus dikirim ulang setelah setiap deploy. |
+
+Log bot ada di menu **Runtime Logs**; pemakaian RAM di **App Metrics**.
+
 ## Langkah 4 — Pakai bot
 
 Kirim `/start` atau `/help` ke setiap bot untuk melihat perintahnya.
@@ -94,11 +134,13 @@ Mengaktifkan bot yang awalnya tidak dipilih: `/setvar STICKER_BOT_TOKEN <token>`
 
 | Gejala | Penyebab dan solusi |
 | --- | --- |
+| Back4app: *"no process is listening to the 8080 port"* | Variabel `PORT=8080` belum diisi di Environment Variables. Isi, lalu Redeploy. |
 | Tidak ada pesan di grup log | Bot belum dimasukkan ke grup log sebagai admin, atau `BOTLOG_CHATID` salah. Perbaiki lalu `/restart` (atau tunggu restart otomatis). |
 | Ringkasan menyebut "variabel kurang" | Isi variabel yang disebut dengan `/setvar`, lalu `/restart`. |
 | Bot Guard tidak menghapus spam | Privacy mode belum dimatikan di @BotFather, atau bot belum admin dengan izin hapus pesan. |
 | `/play` gagal: "YouTube menolak permintaan dari server ini" | YouTube memblokir IP server cloud. Ekspor cookies dari akun YouTube **khusus** (bukan akun pribadi) ke file `cookies.txt`, kirim ke bot Music, reply dengan `/setcookies`. Jika masih gagal, isi `YT_PROXY`. |
 | Bot Music gagal menyala di server ARM | Library voice chat (py-tgcalls) mungkin belum tersedia untuk CPU ARM; lihat log. Bot lain tetap berjalan. |
+| Container mati sendiri / "Killed" di server RAM kecil (mis. 256 MB) | Jalankan Bot Music sendirian (kosongkan token bot lain). Di server ≤ 512 MB mode hemat RAM aktif otomatis: Music hanya di 1 voice chat dan update yt-dlp otomatis dimatikan (bisa dipaksa dengan `LOW_MEMORY=true`). Hindari playlist panjang. |
 | `/kang` gagal: "tekan Start dulu" | Buka chat pribadi dengan bot Stiker dan tekan Start sekali. |
 
 ## Pasang manual (tanpa tombol)
@@ -119,7 +161,7 @@ Daftar lengkap Config Vars dan keterangannya: [`.env.example`](.env.example). Pe
 - **Rahasia:** token bot, `API_HASH`, dan terutama `STRING_SESSION` memberi akses penuh. Jangan bagikan, jangan commit file `.env`. Jika bocor: cabut token di @BotFather (`/revoke`) dan putuskan sesi di *Settings → Devices* akun asisten.
 - **YouTube dan hak cipta:** mengambil audio dari YouTube berada di luar fitur resmi YouTube, dan lagu yang diputar dilindungi hak cipta. Tanggung jawab pemakaian ada pada owner tiap instalasi.
 - **File Store:** jangan dipakai menyebarkan konten ilegal atau bajakan; bot dan channel bisa diblokir Telegram. Secara bawaan hanya owner/sudo yang bisa membuat link.
-- **Batas gratis:** Oracle bisa mengubah jatah Always Free kapan saja. Plan berbayar (Heroku) direncanakan di versi berikutnya.
+- **Batas gratis:** Oracle dan Back4app bisa mengubah jatah gratisnya kapan saja. Plan berbayar (Heroku) direncanakan di versi berikutnya.
 
 ## Untuk developer
 

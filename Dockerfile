@@ -7,8 +7,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DATA_DIR=/app/data \
     ENV_FILE=/app/.env \
     CONFIG_FILE=/app/config/config.yaml \
-    DENO_INSTALL=/usr/local
+    DENO_INSTALL=/usr/local \
+    MALLOC_ARENA_MAX=2
 
+# MALLOC_ARENA_MAX=2: batasi arena malloc per thread agar RAM tidak membengkak
+# (penting di container kecil seperti 256 MB).
 # FFmpeg: Bot Stiker dan Bot Music. git: /update. Deno: runtime JavaScript
 # yang dibutuhkan yt-dlp untuk YouTube.
 RUN apt-get update \

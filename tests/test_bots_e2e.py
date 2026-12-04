@@ -15,7 +15,7 @@ OWNER = 123456789
 USER = 555
 GROUP = -100777
 CHANNEL = -1009876543000
-PATCHED = ("hydrogram", "pytgcalls", "botplatform.handlers", "botplatform.bots", "botplatform.launcher")
+PATCHED = ("hydrogram", "pyrogram", "pytgcalls", "botplatform.handlers", "botplatform.bots", "botplatform.launcher")
 
 
 def _purge():
@@ -309,9 +309,12 @@ def test_music_flow(platform_env, monkeypatch):
         bot = client(hydrogram, "music")
         calls = pytgcalls.INSTANCES[0]
         hydrogram.MEMBERS[(GROUP, 600)] = "administrator"
+        hydrogram.MEMBERS[(GROUP, 42)] = "absent"  # akun asisten belum ada di grup
 
         first = Message("/play https://youtu.be/aaa", GROUP, USER, chat_type="supergroup", client=bot)
         await bot.dispatch(first)
+        assistant = client(hydrogram, "music-assistant")
+        assert ("join", f"https://t.me/+invite{abs(GROUP)}") in assistant.actions
         assert ("play", GROUP, "https://www.youtube.com/watch?v=aaa&audio") in calls.calls
         assert any(t.startswith("Sedang diputar: Lagu aaa (3:20)") for c, t in bot.sent if c == GROUP)
 

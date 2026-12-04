@@ -14,6 +14,7 @@ import asyncio
 import logging
 import os
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -95,6 +96,9 @@ class YouTube:
         self.cookies = data_dir / "cookies.txt"
         self.proxy = proxy
         self.pot_url = os.environ.get("POT_PROVIDER_URL", "")
+        # URL audio dari /play disimpan sebentar agar lagu yang langsung diputar tidak
+        # diambil dua kali (tiap pengambilan menjalankan yt-dlp + Deno: berat di RAM dan CPU).
+        self._streams: dict[str, tuple[str, float]] = {}
 
     def _options(self, playlist: bool) -> dict:
         opts: dict = {
@@ -144,21 +148,42 @@ class YouTube:
             return tracks
         if info.get("is_live") or info.get("live_status") in {"is_live", "is_upcoming"}:
             raise YouTubeError("live stream YouTube belum didukung")
-        return [Track(info.get("title") or "Tanpa judul", int(info.get("duration") or 0),
-                      canonical_url("video", info.get("id") or ident), requested_by)]
+        track = Track(info.get("title") or "Tanpa judul", int(info.get("duration") or 0),
+                      canonical_url("video", info.get("id") or ident), requested_by)
+        audio = _audio_url(info)
+        if audio:
+            self._remember(track.url, audio)
+        return [track]
+
+    def _remember(self, track_url: str, audio: str) -> None:
+        self._streams[track_url] = (audio, time.monotonic())
+        while len(self._streams) > STREAM_CACHE_SIZE:
+            self._streams.pop(next(iter(self._streams)))
 
     async def stream_url(self, track_url: str) -> str:
-        """URL audio langsung. Diambil tepat sebelum diputar karena URL ini cepat kedaluwarsa."""
+        """URL audio langsung. Diambil tepat sebelum diputar karena URL ini kedaluwarsa."""
+        cached = self._streams.pop(track_url, None)
+        if cached and time.monotonic() - cached[1] < STREAM_CACHE_SECONDS:
+            return cached[0]
         info = await asyncio.to_thread(self._extract, track_url, False)
-        url = info.get("url")
-        if not url:
-            for fmt in reversed(info.get("formats") or []):
-                if fmt.get("acodec") not in (None, "none") and fmt.get("url"):
-                    url = fmt["url"]
-                    break
+        url = _audio_url(info)
         if not url:
             raise YouTubeError("stream audio tidak ditemukan")
         return url
+
+
+STREAM_CACHE_SECONDS = 20 * 60
+STREAM_CACHE_SIZE = 20
+
+
+def _audio_url(info: dict) -> str:
+    url = info.get("url")
+    if url:
+        return url
+    for fmt in reversed(info.get("formats") or []):
+        if fmt.get("acodec") not in (None, "none") and fmt.get("url"):
+            return fmt["url"]
+    return ""
 
 
 async def update_ytdlp() -> str:

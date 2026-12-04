@@ -19,6 +19,7 @@ from hydrogram.types import Message
 
 from ...activation import BotSpec
 from ...context import Platform
+from ...memory import low_memory
 from ...utils import clock, parse_duration
 from .player import Player
 from .playqueue import QueueFull, Queues
@@ -27,6 +28,7 @@ from .youtube import YouTube, YouTubeBlocked, YouTubeError, parse_link, update_y
 log = logging.getLogger(__name__)
 
 ADMIN_STATUSES = {"owner", "administrator", "creator"}
+LEFT_STATUSES = {"left", "banned", "kicked"}
 UPDATE_EVERY_SECONDS = 24 * 3600
 
 HELP = """\
@@ -60,6 +62,12 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
     queues = Queues(int(cfg.get("queue_limit", 25)))
     max_duration = parse_duration(cfg.get("max_duration", "2h"))
     max_chats = int(cfg.get("max_active_chats", 3))
+    # Server kecil (<= 512 MB): satu voice chat saja dan tanpa update yt-dlp otomatis,
+    # karena tiap stream menjalankan FFmpeg sendiri dan pip install memakan RAM besar.
+    saving = low_memory()
+    if saving:
+        max_chats = 1
+        log.info("mode hemat RAM: Music maksimal 1 voice chat, update yt-dlp otomatis mati")
     idle_leave = parse_duration(cfg.get("idle_leave", "5m"))
     youtube = YouTube(platform.data_dir, spec.values.get("YT_PROXY", ""))
     state: dict = {"player": None}
@@ -76,7 +84,7 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
         player = Player(assistant, on_stream_end)
         await player.start()
         state["player"] = player
-        if os.environ.get("YTDLP_AUTO_UPDATE", "true").lower() != "false":
+        if not saving and os.environ.get("YTDLP_AUTO_UPDATE", "true").lower() != "false":
             platform.spawn(auto_update())
 
     async def on_stop() -> None:
@@ -120,23 +128,33 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
             log.info("pesan Music ke %s gagal: %s", chat_id, exc)
 
     async def ensure_assistant_in(chat_id: int) -> None:
-        """Masukkan akun asisten ke grup/channel lewat link undangan jika belum ada."""
+        """Pastikan akun asisten anggota grup/channel; jika belum, masukkan lewat link undangan.
+
+        Keanggotaan dicek lewat bot (admin), bukan lewat akun asisten: sesi asisten disimpan
+        di memori, jadi get_chat dari asisten bisa "berhasil" atau gagal tanpa arti.
+        """
         assistant = platform.assistants[spec.key]
+        me = getattr(assistant, "me", None) or await assistant.get_me()
         try:
-            await assistant.get_chat(chat_id)
-            return
-        except Exception:
-            pass
-        link = await app.export_chat_invite_link(chat_id)
-        try:
-            await assistant.join_chat(link)
+            member = await app.get_chat_member(chat_id, me.id)
+            joined = _status(member) not in LEFT_STATUSES
         except Exception as exc:
-            if "USER_ALREADY_PARTICIPANT" not in str(exc).upper():
+            if "USER_NOT_PARTICIPANT" not in str(exc).upper():
                 raise
-            # Sudah anggota, tapi sesi in-memory belum kenal grup ini: isi cache lewat dialog.
-            async for dialog in assistant.get_dialogs(limit=300):
-                if dialog.chat.id == chat_id:
-                    break
+            joined = False
+        if not joined:
+            link = await app.export_chat_invite_link(chat_id)
+            try:
+                await assistant.join_chat(link)
+                log.info("akun asisten %s masuk ke %s", me.id, chat_id)
+            except Exception as exc:
+                if "USER_ALREADY_PARTICIPANT" not in str(exc).upper():
+                    raise
+        # Isi cache peer sesi asisten agar py-tgcalls mengenali grup ini.
+        async for dialog in assistant.get_dialogs(limit=300):
+            if dialog.chat.id == chat_id:
+                return
+        log.warning("grup %s tidak ada di daftar chat akun asisten", chat_id)
 
     def cancel_leave(chat_id: int) -> None:
         task = leave_tasks.pop(chat_id, None)
@@ -166,6 +184,7 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
             try:
                 url = await youtube.stream_url(track.url)
                 await state["player"].play(chat_id, url)
+                log.info("py-tgcalls play selesai di %s: %s", chat_id, track.url)
             except YouTubeBlocked as exc:
                 queue.clear()
                 await state["player"].leave(chat_id)
