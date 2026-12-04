@@ -73,13 +73,22 @@ async def _start_bot(platform: Platform, spec: activation.BotSpec) -> report.Bot
         return status
 
     if spec.category == "music":
-        assistant = Client(
+        # py-tgcalls hanya menerima client Pyrogram atau Telethon (Hydrogram ditolak dengan
+        # "Invalid MTProto Client"), jadi akun asisten memakai Kurigram (fork Pyrogram,
+        # di-import sebagai "pyrogram"). Format STRING_SESSION Hydrogram dan Pyrogram sama.
+        # Update tidak dimatikan: py-tgcalls butuh update voice chat dari akun asisten.
+        try:
+            from pyrogram import Client as AssistantClient
+        except ImportError:
+            status.error = "paket kurigram (pyrogram) belum terpasang; lihat requirements-music.txt"
+            await _safe_stop(app)
+            return status
+        assistant = AssistantClient(
             name=f"{spec.key}-assistant",
             api_id=api_id,
             api_hash=api_hash,
             session_string=spec.values["STRING_SESSION"],
             in_memory=True,
-            no_updates=True,
             workdir=str(platform.data_dir),
         )
         try:

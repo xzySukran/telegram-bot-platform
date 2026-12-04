@@ -17,7 +17,7 @@ from conftest import SESSION, TOKENS
 FAKES = str(Path(__file__).parent / "fakes")
 OWNER = 123456789
 LOG_CHAT = -1001473548000
-PATCHED = ("hydrogram", "pytgcalls", "botplatform.handlers", "botplatform.bots", "botplatform.launcher")
+PATCHED = ("hydrogram", "pyrogram", "pytgcalls", "botplatform.handlers", "botplatform.bots", "botplatform.launcher")
 
 
 def _purge():
@@ -94,6 +94,8 @@ def test_launcher_end_to_end(fake_env):
         assert "File Store (tidak diisi)" in summary
         assert (LOG_CHAT, "✅ Bot Guard terhubung.") in guard.sent
         assert client("music-assistant").started
+        assert "pyrogram" in sys.modules  # akun asisten dibuat lewat pyrogram (kurigram)
+        assert ("dialogs", 200) in client("music-assistant").actions  # cache peer diisi saat start
         assert not client("sticker").started  # dihentikan karena gagal kirim ke grup log
         assert not any(c.name == "guard-2" for c in hydrogram.INSTANCES)
 
@@ -184,3 +186,34 @@ def test_launcher_refuses_to_start_without_common_vars(fake_env, monkeypatch):
 
     monkeypatch.setattr(launcher, "MISCONFIG_WAIT_SECONDS", 0)
     assert asyncio.run(launcher.run()) == 2
+
+
+def test_health_port_open_even_when_config_is_wrong(fake_env, monkeypatch):
+    import json
+    import socket
+
+    _, env_file = fake_env
+    env_file.write_text("GUARD_BOT_TOKEN=" + TOKENS["guard"] + "\n", encoding="utf-8")
+    for key in ("API_ID", "API_HASH", "OWNER_ID", "BOTLOG_CHATID"):
+        monkeypatch.delenv(key, raising=False)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    monkeypatch.setenv("PORT", str(port))
+    from botplatform import launcher
+
+    monkeypatch.setattr(launcher, "MISCONFIG_WAIT_SECONDS", 0.5)
+
+    async def scenario():
+        task = asyncio.create_task(launcher.run())
+        await asyncio.sleep(0.2)
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        writer.write(b"GET / HTTP/1.1\r\n\r\n")
+        raw = await reader.read()
+        writer.close()
+        state = json.loads(raw.split(b"\r\n\r\n", 1)[1])
+        assert state["stage"] == "config_error"
+        assert "API_ID kosong" in state["errors"]
+        assert await task == 2
+
+    asyncio.run(scenario())

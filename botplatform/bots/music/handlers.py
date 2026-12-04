@@ -68,6 +68,11 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
     # ------------------------------------------------------------ persiapan
     async def on_started() -> None:
         assistant = platform.assistants[spec.key]
+        try:  # isi cache peer agar py-tgcalls bisa memakai ID grup yang sudah diikuti asisten
+            async for _ in assistant.get_dialogs(limit=200):
+                pass
+        except Exception as exc:
+            log.info("memuat dialog asisten gagal: %s", exc)
         player = Player(assistant, on_stream_end)
         await player.start()
         state["player"] = player
@@ -123,7 +128,15 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
         except Exception:
             pass
         link = await app.export_chat_invite_link(chat_id)
-        await assistant.join_chat(link)
+        try:
+            await assistant.join_chat(link)
+        except Exception as exc:
+            if "USER_ALREADY_PARTICIPANT" not in str(exc).upper():
+                raise
+            # Sudah anggota, tapi sesi in-memory belum kenal grup ini: isi cache lewat dialog.
+            async for dialog in assistant.get_dialogs(limit=300):
+                if dialog.chat.id == chat_id:
+                    break
 
     def cancel_leave(chat_id: int) -> None:
         task = leave_tasks.pop(chat_id, None)

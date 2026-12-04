@@ -1,3 +1,4 @@
 # Dipasang terpisah: jika gagal (mis. tidak ada wheel untuk CPU server),
 # bot lain tetap jalan dan hanya Bot Music yang melapor gagal.
+kurigram             # akun asisten: py-tgcalls hanya menerima Pyrogram/Telethon
 py-tgcalls

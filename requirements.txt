@@ -1,6 +1,6 @@
 # Kunci versi (==) setelah instalasi pertama berhasil di server:
 #   pip freeze > requirements.lock
-hydrogram            # MTProto: semua bot dan akun asisten
+hydrogram            # MTProto: semua bot (akun asisten Music memakai kurigram, lihat requirements-music.txt)
 python-dotenv
 PyYAML
 Pillow               # Bot Stiker: gambar -> WEBP
