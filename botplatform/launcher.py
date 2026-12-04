@@ -143,11 +143,24 @@ async def run() -> int:
     redact, ring = logbuffer.setup(config.secret_values(env))
     log.info("botplatform %s mulai", __version__)
 
+    # Health check (hosting container seperti Back4app) dibuka paling awal, agar
+    # deploy tetap lolos walau Config Vars salah dan pesan galatnya bisa dibaca di log.
+    health_state: dict = {"ok": True, "stage": "starting", "errors": [], "bots": {}}
+    health_server = None
+    port = config.get(env, "PORT")
+    if port.isdigit():
+        from . import health
+
+        health_server = await health.start(int(port), lambda: health_state)
+
     plan = detect_plan(env)
     act = activation.resolve(env, plan.plan)
     if not act.ok:
         log.error(report.missing_common_message(act))
+        health_state.update(stage="config_error", errors=act.common_errors)
         await asyncio.sleep(MISCONFIG_WAIT_SECONDS)
+        if health_server is not None:
+            health_server.close()
         return 2
 
     db = Database(data_dir / "bot.db")
@@ -166,19 +179,6 @@ async def run() -> int:
     )
     await platform.load_sudo()
 
-    health_server = None
-    port = config.get(env, "PORT")
-    if port.isdigit():
-        from . import health
-
-        def health_status() -> dict:
-            return {
-                "ok": True,
-                "plan": platform.plan.plan.value,
-                "bots": {key: s.running for key, s in platform.statuses.items()},
-            }
-
-        health_server = await health.start(int(port), health_status)
 
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -204,6 +204,11 @@ async def run() -> int:
             await db.log_activity(spec.key, "start_failed", status.error)
 
     await _send_summary(platform)
+    health_state.update(
+        stage="running",
+        plan=plan.plan.value,
+        bots={key: s.running for key, s in platform.statuses.items()},
+    )
 
     if not platform.clients:
         log.error("tidak ada bot yang berjalan; periksa Config Vars lalu jalankan ulang")
