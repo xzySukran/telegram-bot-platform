@@ -77,3 +77,30 @@ class Player:
 
     async def volume(self, chat_id: int, value: int) -> None:
         await _first(self.calls, ("change_volume_call",))(chat_id, value)
+
+
+async def call_participants(assistant, chat_id: int) -> list[int] | None:
+    """ID peserta obrolan suara aktif di chat, dilihat dari akun asisten.
+
+    None berarti akun asisten tidak melihat obrolan suara aktif di chat itu.
+    Hanya untuk diagnosis; memakai API mentah Pyrogram (Kurigram).
+    """
+    from pyrogram import raw
+
+    peer = await assistant.resolve_peer(chat_id)
+    if isinstance(peer, raw.types.InputPeerChannel):
+        full = await assistant.invoke(raw.functions.channels.GetFullChannel(
+            channel=raw.types.InputChannel(channel_id=peer.channel_id, access_hash=peer.access_hash)
+        ))
+    else:
+        full = await assistant.invoke(raw.functions.messages.GetFullChat(chat_id=peer.chat_id))
+    call = getattr(full.full_chat, "call", None)
+    if call is None:
+        return None
+    result = await assistant.invoke(raw.functions.phone.GetGroupCall(call=call, limit=100))
+    ids = []
+    for participant in result.participants:
+        peer_obj = participant.peer
+        ids.append(getattr(peer_obj, "user_id", None) or getattr(peer_obj, "channel_id", None)
+                   or getattr(peer_obj, "chat_id", 0))
+    return ids

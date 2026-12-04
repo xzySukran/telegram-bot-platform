@@ -21,7 +21,7 @@ from ...activation import BotSpec
 from ...context import Platform
 from ...memory import low_memory
 from ...utils import clock, parse_duration
-from .player import Player
+from .player import Player, call_participants
 from .playqueue import QueueFull, Queues
 from .youtube import YouTube, YouTubeBlocked, YouTubeError, parse_link, update_ytdlp
 
@@ -29,6 +29,7 @@ log = logging.getLogger(__name__)
 
 ADMIN_STATUSES = {"owner", "administrator", "creator"}
 LEFT_STATUSES = {"left", "banned", "kicked"}
+JOIN_CHECK_SECONDS = 6
 UPDATE_EVERY_SECONDS = 24 * 3600
 
 HELP = """\
@@ -75,6 +76,10 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
 
     # ------------------------------------------------------------ persiapan
     async def on_started() -> None:
+        if os.environ.get("MUSIC_DEBUG", "").lower() == "true":
+            for name in ("pytgcalls", "ntgcalls", "pyrogram"):
+                logging.getLogger(name).setLevel(logging.DEBUG)
+            log.info("MUSIC_DEBUG aktif: log py-tgcalls/ntgcalls ditampilkan lengkap")
         assistant = platform.assistants[spec.key]
         try:  # isi cache peer agar py-tgcalls bisa memakai ID grup yang sudah diikuti asisten
             async for _ in assistant.get_dialogs(limit=200):
@@ -185,6 +190,7 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
                 url = await youtube.stream_url(track.url)
                 await state["player"].play(chat_id, url)
                 log.info("py-tgcalls play selesai di %s: %s", chat_id, track.url)
+                platform.spawn(check_joined(chat_id))
             except YouTubeBlocked as exc:
                 queue.clear()
                 await state["player"].leave(chat_id)
@@ -198,6 +204,26 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
             cancel_leave(chat_id)
             await say(chat_id, f"Sedang diputar: {track.title} ({clock(track.duration)})\n{track.url}")
             return
+
+    async def check_joined(chat_id: int) -> None:
+        """Diagnosis: pastikan akun asisten benar-benar terlihat di obrolan suara."""
+        await asyncio.sleep(JOIN_CHECK_SECONDS)
+        assistant = platform.assistants[spec.key]
+        try:
+            me = getattr(assistant, "me", None) or await assistant.get_me()
+            ids = await call_participants(assistant, chat_id)
+        except Exception as exc:
+            log.info("cek peserta obrolan suara %s tidak bisa dilakukan: %s", chat_id, exc)
+            return
+        if ids is None:
+            note = "akun asisten tidak melihat obrolan suara aktif di grup ini"
+        elif me.id not in ids:
+            note = f"akun asisten tidak ada di daftar peserta ({len(ids)} peserta)"
+        else:
+            log.info("akun asisten terlihat di obrolan suara %s (%d peserta)", chat_id, len(ids))
+            return
+        log.warning("Music %s: %s", chat_id, note)
+        await say(platform.log_chat, f"[Music] Diagnosis di {chat_id}: {note}.")
 
     async def on_stream_end(chat_id: int) -> None:
         await play_next(chat_id)
