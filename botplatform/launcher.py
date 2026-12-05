@@ -106,6 +106,16 @@ async def _start_bot(platform: Platform, spec: activation.BotSpec) -> report.Bot
                 await assistant.start()
                 who = await assistant.get_me()
                 log.info("akun asisten %s login sebagai %s", spec.key, who.id)
+                if platform.is_owner(who.id):
+                    # Satu akun tidak bisa mendengar suaranya sendiri di obrolan suara, dan
+                    # membuka obrolan suara dari HP/PC owner akan menendang sesi asisten.
+                    warning = ("⚠️ STRING_SESSION Bot Music memakai akun OWNER sendiri. Lagu tidak akan "
+                               "terdengar olehmu. Buat STRING_SESSION dari akun Telegram kedua.")
+                    log.warning(warning)
+                    try:
+                        await app.send_message(platform.log_chat, warning)
+                    except Exception:
+                        pass
                 platform.assistants[spec.key] = assistant
                 error = None
                 break
