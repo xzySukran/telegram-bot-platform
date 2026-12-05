@@ -20,6 +20,12 @@ from .plan import detect_plan
 
 log = logging.getLogger("botplatform")
 
+ASSISTANT_LOGIN_ATTEMPTS = 3
+ASSISTANT_RETRY_SECONDS = 15
+# Sesi akun asisten rusak/dicabut: percuma dicoba ulang.
+PERMANENT_SESSION_ERRORS = ("AUTH_KEY_UNREGISTERED", "AUTH_KEY_DUPLICATED", "SESSION_REVOKED",
+                            "SESSION_EXPIRED", "USER_DEACTIVATED", "AUTH_KEY_INVALID")
+
 # Saat Config Vars umum belum benar, tunggu sebelum keluar agar restart
 # otomatis Docker tidak berputar cepat dan membanjiri log.
 MISCONFIG_WAIT_SECONDS = 300
@@ -83,21 +89,39 @@ async def _start_bot(platform: Platform, spec: activation.BotSpec) -> report.Bot
             status.error = "paket kurigram (pyrogram) belum terpasang; lihat requirements-music.txt"
             await _safe_stop(app)
             return status
-        assistant = AssistantClient(
-            name=f"{spec.key}-assistant",
-            api_id=api_id,
-            api_hash=api_hash,
-            session_string=spec.values["STRING_SESSION"],
-            in_memory=True,
-            workdir=str(platform.data_dir),
-        )
-        try:
-            await assistant.start()
-            who = await assistant.get_me()
-            log.info("akun asisten %s login sebagai %s", spec.key, who.id)
-            platform.assistants[spec.key] = assistant
-        except Exception as exc:
-            status.error = f"akun asisten gagal login: {platform.redact.redact(str(exc))}"
+        if os.environ.get("MUSIC_DEBUG", "").lower() == "true":
+            for name in ("pyrogram", "pytgcalls", "ntgcalls"):
+                logging.getLogger(name).setLevel(logging.DEBUG)
+        error = None
+        for attempt in range(1, ASSISTANT_LOGIN_ATTEMPTS + 1):
+            assistant = AssistantClient(
+                name=f"{spec.key}-assistant",
+                api_id=api_id,
+                api_hash=api_hash,
+                session_string=spec.values["STRING_SESSION"],
+                in_memory=True,
+                workdir=str(platform.data_dir),
+            )
+            try:
+                await assistant.start()
+                who = await assistant.get_me()
+                log.info("akun asisten %s login sebagai %s", spec.key, who.id)
+                platform.assistants[spec.key] = assistant
+                error = None
+                break
+            except Exception as exc:
+                error = platform.redact.redact(str(exc))
+                await _safe_stop(assistant)
+                permanent = any(code in error.upper() for code in PERMANENT_SESSION_ERRORS)
+                if permanent or attempt == ASSISTANT_LOGIN_ATTEMPTS:
+                    break
+                log.warning("akun asisten gagal login (percobaan %d): %s; coba lagi", attempt, error)
+                await asyncio.sleep(ASSISTANT_RETRY_SECONDS)
+        if error is not None:
+            hint = ""
+            if any(code in error.upper() for code in PERMANENT_SESSION_ERRORS):
+                hint = " STRING_SESSION tidak berlaku lagi; buat ulang dengan gen_session.py."
+            status.error = f"akun asisten gagal login: {error}.{hint}"
             await _safe_stop(app)
             return status
 

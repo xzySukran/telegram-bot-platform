@@ -76,10 +76,6 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
 
     # ------------------------------------------------------------ persiapan
     async def on_started() -> None:
-        if os.environ.get("MUSIC_DEBUG", "").lower() == "true":
-            for name in ("pytgcalls", "ntgcalls", "pyrogram"):
-                logging.getLogger(name).setLevel(logging.DEBUG)
-            log.info("MUSIC_DEBUG aktif: log py-tgcalls/ntgcalls ditampilkan lengkap")
         assistant = platform.assistants[spec.key]
         try:  # isi cache peer agar py-tgcalls bisa memakai ID grup yang sudah diikuti asisten
             async for _ in assistant.get_dialogs(limit=200):
@@ -230,6 +226,10 @@ def register(app: Client, platform: Platform, spec: BotSpec) -> None:
 
     # ------------------------------------------------------------ /play /cplay
     async def enqueue(message: Message, chat_id: int, link: str) -> None:
+        if state["player"] is None or spec.key not in platform.assistants:
+            await message.reply_text("Bot Music belum siap (akun asisten belum tersambung). "
+                                     "Coba lagi sebentar; owner bisa cek grup log.", quote=True)
+            return
         if parse_link(link) is None:
             await message.reply_text("Kirim link YouTube. Contoh: /play https://youtu.be/xxxx", quote=True)
             return
