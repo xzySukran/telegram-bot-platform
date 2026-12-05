@@ -15,10 +15,10 @@ Pilih bot yang ingin diaktifkan; bot yang tidak diisi tidak dijalankan. Di plan 
 
 [![Deploy ke Back4app](https://img.shields.io/badge/Deploy%20ke-Back4app%20Containers-1FBF73?style=for-the-badge&logo=docker&logoColor=white)](#alternatif-deploy-di-back4app-containers-tanpa-kartu)
 
-| Tempat deploy | Kartu kredit | Cocok untuk |
+| Tempat deploy | Cocok untuk |
 | --- | --- | --- |
-| **Oracle Cloud** (tombol pertama) | Perlu, untuk verifikasi | Semua bot, berjalan terus 24 jam |
-| **Back4app Containers** (tombol kedua) | Tidak perlu | Mencoba 1 bot; RAM hanya 256 MB dan data tidak tersimpan permanen |
+| **Oracle Cloud** (tombol pertama) | Semua bot, berjalan terus 24 jam |
+| **Back4app Containers** (tombol kedua) | Mencoba 1 bot; RAM hanya 256 MB dan data tidak tersimpan permanen |
 
 > **Untuk pemilik repo:** tombol Oracle aktif setelah rilis pertama dibuat dengan `git tag v1.0.0 && git push origin v1.0.0`. Workflow "Rilis" otomatis membuat file `oracle-stack.zip` yang dipakai tombol ini.
 
