@@ -4,9 +4,11 @@ Terima kasih ingin membantu!
 
 ## Persetujuan kontributor (CLA)
 
-Sebelum pull request pertamamu digabung, kamu perlu menyetujui CLA (Contributor License Agreement) lewat [CLA Assistant](https://cla-assistant.io/). Bot CLA Assistant akan mengomentari pull request-mu dengan link persetujuan. CLA memberi pemilik proyek hak memakai kontribusimu di bawah lisensi lain di masa depan, sementara proyek ini tetap tersedia di bawah AGPL-3.0.
+[![CLA assistant](https://cla-assistant.io/readme/badge/xzySukran/telegram-bot-platform)](https://cla-assistant.io/xzySukran/telegram-bot-platform)
 
-> Untuk pemilik repo: pasang CLA Assistant di https://cla-assistant.io/ untuk repo ini dan pilih teks CLA yang akan dipakai.
+Sebelum pull request pertamamu digabung, kamu perlu menyetujui [CLA (Contributor License Agreement)](https://cla-assistant.io/xzySukran/telegram-bot-platform). Saat kamu membuka pull request, bot CLA Assistant akan berkomentar dengan link persetujuan; cukup login dengan GitHub dan klik setuju, sekali saja untuk semua pull request berikutnya.
+
+Ringkasnya: kamu tetap memegang hak cipta atas kontribusimu, dan pemilik proyek boleh memakainya di bawah lisensi lain di masa depan. Proyek ini sendiri tetap tersedia di bawah AGPL-3.0.
 
 ## Alur kerja
 
