@@ -13,7 +13,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Isi URL repo ke stack
         run: |
           sed -i "s#__REPO_URL__#${{ github.server_url }}/${{ github.repository }}.git#" deploy/oracle/variables.tf
