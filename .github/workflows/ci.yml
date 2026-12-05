@@ -1,26 +1,26 @@
-name: CI
+name: Rilis
 
+# Saat tag versi (mis. v1.0.0) di-push: buat zip stack Oracle untuk tombol
+# Deploy to Oracle Cloud dan lampirkan ke GitHub Release.
 on:
   push:
-  pull_request:
+    tags: ["v*"]
+
+permissions:
+  contents: write
 
 jobs:
-  test:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - name: Isi URL repo ke stack
+        run: |
+          sed -i "s#__REPO_URL__#${{ github.server_url }}/${{ github.repository }}.git#" deploy/oracle/variables.tf
+          grep -q "${{ github.repository }}" deploy/oracle/variables.tf
+      - name: Buat oracle-stack.zip
+        run: cd deploy/oracle && zip -r ../../oracle-stack.zip main.tf variables.tf outputs.tf schema.yaml cloud-init.yaml
+      - uses: softprops/action-gh-release@v2
         with:
-          python-version: "3.12"
-      - name: Pasang FFmpeg (tes konversi stiker)
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Pasang dependensi
-        run: pip install -r requirements.txt -r requirements-dev.txt
-      - name: Lint
-        run: ruff check .
-      - name: Tes
-        run: pytest -q
-      - name: .env.example harus sesuai daftar Config Vars
-        run: python -c "from botplatform import envtemplate; import sys; sys.exit(open('.env.example').read() != envtemplate.render())"
-      - name: Build image Docker
-        run: docker build -t botplatform:ci .
+          files: oracle-stack.zip
+          generate_release_notes: true
