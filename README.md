@@ -16,7 +16,7 @@ Pilih bot yang ingin diaktifkan; bot yang tidak diisi tidak dijalankan. Di plan 
 [![Deploy ke Back4app](https://img.shields.io/badge/Deploy%20ke-Back4app%20Containers-1FBF73?style=for-the-badge&logo=docker&logoColor=white)](#alternatif-deploy-di-back4app-containers-tanpa-kartu)
 
 | Tempat deploy | Cocok untuk |
-| --- | --- | --- |
+| --- | --- |
 | **Oracle Cloud** (tombol pertama) | Semua bot, berjalan terus 24 jam |
 | **Back4app Containers** (tombol kedua) | Mencoba 1 bot; RAM hanya 256 MB dan data tidak tersimpan permanen |
 
@@ -40,8 +40,35 @@ Kerjakan ini dulu sebelum menekan tombol deploy. Simpan setiap nilai di catatan 
 | Bot | Yang perlu disiapkan |
 | --- | --- |
 | Guard | Di @BotFather: `/setprivacy` → pilih bot Guard → **Disable**, agar bot bisa membaca semua pesan grup. |
-| Music | **Akun Telegram kedua** (nomor lain) sebagai akun asisten, lalu buat `STRING_SESSION`-nya di komputermu: `pip install hydrogram` lalu `python gen_session.py`. Jangan pakai akun pribadi. |
+| Music | **Akun Telegram kedua** (nomor lain) sebagai akun asisten, lalu **wajib** jalankan `python gen_session.py` untuk mengambil `STRING_SESSION`. Ikuti [Setting Bot Music](#setting-bot-music) di bawah. |
 | File Store | **Channel privat** sebagai gudang file. Jadikan bot File Store admin channel itu, lalu catat ID channel (`-100...`). |
+
+### Setting Bot Music
+
+Bot dari @BotFather tidak bisa masuk obrolan suara. Karena itu Bot Music butuh **akun asisten**: akun Telegram biasa yang masuk ke obrolan suara dan memutar lagu. Akun ini dihubungkan lewat `STRING_SESSION`.
+
+| Siapa | Akun | Tugas |
+| --- | --- | --- |
+| Owner (kamu) | Akun utama | Membuat bot di @BotFather, `OWNER_ID`, ikut obrolan suara untuk **mendengarkan** |
+| Bot Music | Bot dari @BotFather (`MUSIC_BOT_TOKEN`) | Menerima `/play`, `/stop`, dst. |
+| Asisten | **Akun Telegram kedua** (nomor lain) | Masuk obrolan suara dan **memutar lagu** (`STRING_SESSION`) |
+
+**Aturan:**
+
+1. **`STRING_SESSION` wajib diambil dengan `python gen_session.py`** di komputermu sendiri. Jangan memakai bot atau situs pembuat session orang lain, karena string ini memberi akses penuh ke akun.
+   ```bash
+   pip install hydrogram
+   python gen_session.py
+   ```
+   - `API_ID` dan `API_HASH`: boleh sama dengan milik owner.
+   - *Enter phone number or bot token*: isi **nomor HP akun asisten** (format `+62...`), **bukan** bot token dan **bukan** nomor owner.
+   - Kode login dikirim lewat Telegram ke **akun asisten**. Jika akun itu memakai verifikasi dua langkah, isi juga password-nya.
+   - Salin teks panjang yang muncul ke variabel `STRING_SESSION`, lalu bersihkan layar terminal. Jangan di-screenshot.
+2. **Jangan memakai akun owner sebagai asisten.** Telegram tidak memperdengarkan suara akun sendiri, jadi lagu tidak akan terdengar olehmu, dan membuka obrolan suara dari HP/PC owner menendang sesi bot. Bot memberi peringatan di grup log jika ini terjadi.
+3. **Satu `STRING_SESSION` untuk satu server.** Jika pindah server, buat session baru dan cabut yang lama di *Settings → Devices* akun asisten.
+4. **Izin di grup:** jadikan bot Music admin dengan izin *Kelola obrolan video*, *Undang pengguna via tautan*, dan *Hapus pesan*. Akun asisten masuk otomatis lewat link undangan, atau tambahkan manual lalu jadikan admin dengan izin *Kelola obrolan video*.
+5. **Mulai obrolan suara dulu**, baru kirim `/play <link YouTube>`. Panel obrolan suara harus menampilkan akun asisten sebagai peserta.
+6. **Jika YouTube memblokir server**, kirim `cookies.txt` dari akun YouTube khusus ke chat pribadi bot Music, lalu balas file itu dengan `/setcookies`. Cara mengambilnya: pasang ekstensi Chrome *Get cookies.txt LOCALLY* dan izinkan di mode Samaran, login YouTube di jendela Samaran, putar video sebentar, **Export** (format Netscape), lalu langsung tutup jendela Samaran tanpa logout.
 
 ## Langkah 2 — Buat akun Oracle Cloud (gratis)
 
@@ -82,7 +109,7 @@ Lewati jika sudah punya.
    BOTLOG_CHATID=-1001234567890
    GUARD_BOT_TOKEN=123456:token_dari_botfather
    ```
-   `PORT=8080` **wajib** di Back4app: bot menjawab health check di port ini, tanpa itu deploy dianggap gagal. Untuk Bot Music, ganti `GUARD_BOT_TOKEN` dengan `MUSIC_BOT_TOKEN` dan `STRING_SESSION`. Variabel bot lain dikosongkan saja.
+   `PORT=8080` **wajib** di Back4app: bot menjawab health check di port ini, tanpa itu deploy dianggap gagal. Untuk Bot Music, ganti `GUARD_BOT_TOKEN` dengan `MUSIC_BOT_TOKEN` dan `STRING_SESSION` hasil `python gen_session.py` (lihat [Setting Bot Music](#setting-bot-music)). Variabel bot lain dikosongkan saja.
 6. Masukkan bot ke grup log dan jadikan admin **sebelum** deploy, lalu tekan **Create App** (atau **Action → Redeploy**).
 7. Tunggu status **Available**. Grup log akan menerima *"✅ Bot ... terhubung."* dan ringkasan *"Plan: Gratis..."*.
 
@@ -108,7 +135,7 @@ Kirim `/start` atau `/help` ke setiap bot untuk melihat perintahnya.
 **Bot Stiker:**
 `/stiker` (reply gambar/video/GIF) · `/kang [emoji]` · `/mypack` · `/audiostiker` (reply video) · `/addstiker` (kirim gambar, kirim audio, lalu `/addstiker` dalam 10 menit)
 
-**Bot Music** (mulai voice chat dulu; jadikan bot Music dan akun asisten admin):
+**Bot Music** (mulai voice chat dulu; jadikan bot Music dan akun asisten admin; lihat [Setting Bot Music](#setting-bot-music)):
 `/play <link YouTube>` · `/queue` · `/pause` · `/resume` · `/skip` · `/stop` · `/volume 1-200` · `/loop`
 Untuk channel, kirim di chat pribadi dengan bot: `/cplay @channel <link YouTube>`, `/skip @channel`, dst.
 
@@ -140,6 +167,8 @@ Mengaktifkan bot yang awalnya tidak dipilih: `/setvar STICKER_BOT_TOKEN <token>`
 | Bot Guard tidak menghapus spam | Privacy mode belum dimatikan di @BotFather, atau bot belum admin dengan izin hapus pesan. |
 | `/play` gagal: "YouTube menolak permintaan dari server ini" | YouTube memblokir IP server cloud. Ekspor cookies dari akun YouTube **khusus** (bukan akun pribadi) ke file `cookies.txt`, kirim ke bot Music, reply dengan `/setcookies`. Jika masih gagal, isi `YT_PROXY`. |
 | Bot Music gagal menyala di server ARM | Library voice chat (py-tgcalls) mungkin belum tersedia untuk CPU ARM; lihat log. Bot lain tetap berjalan. |
+| Bot Music bilang "Sedang diputar" tetapi tidak ada suara / asisten tidak muncul di obrolan suara | `STRING_SESSION` dibuat dari akun owner. Buat ulang dengan `python gen_session.py` memakai **akun kedua**, lalu cabut sesi lama di *Settings → Devices* akun owner. |
+| Ringkasan: "akun asisten gagal login" | Sesi asisten dicabut atau server sedang sesak. Cek *Settings → Devices* akun asisten; jika sesi hilang, buat ulang `STRING_SESSION` dengan `python gen_session.py`. |
 | Container mati sendiri / "Killed" di server RAM kecil (mis. 256 MB) | Jalankan Bot Music sendirian (kosongkan token bot lain). Di server ≤ 512 MB mode hemat RAM aktif otomatis: Music hanya di 1 voice chat dan update yt-dlp otomatis dimatikan (bisa dipaksa dengan `LOW_MEMORY=true`). Hindari playlist panjang. |
 | `/kang` gagal: "tekan Start dulu" | Buka chat pribadi dengan bot Stiker dan tekan Start sekali. |
 
