@@ -84,6 +84,11 @@ class Client:
     async def join_chat(self, link):
         self.actions.append(("join", link))
 
+    async def get_dialogs(self, limit=0):
+        self.actions.append(("dialogs", limit))
+        for chat in list(CHATS.values())[:limit or None]:
+            yield SimpleNamespace(chat=chat)
+
     async def get_chat_member(self, chat_id, user_id):
         status = MEMBERS.get((chat_id, user_id), "member")
         if status == "absent":
